@@ -22,7 +22,11 @@ data class Account(
     val createdAt: Long
 ) {
     companion object {
-        const val DEFAULT_LOGIN_URL = "https://muse.ai/login"
+        // Halaman utama muse.ai (tombol login ada di halaman ini).
+        // JANGAN pakai https://muse.ai/login sebagai URL awal: rute itu
+        // mengembalikan halaman kosong di WebView (panel putih polos tanpa
+        // error) pada sebagian perangkat — lihat v1.0.1.
+        const val DEFAULT_LOGIN_URL = "https://muse.ai/"
         const val DEFAULT_DASHBOARD_URL = "https://muse.ai/dashboard"
     }
 }

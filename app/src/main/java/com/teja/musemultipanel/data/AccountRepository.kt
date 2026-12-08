@@ -133,11 +133,20 @@ class AccountRepository(private val context: Context) {
             val array = JSONArray(json)
             List(array.length()) { index ->
                 val obj = array.getJSONObject(index)
+                // Migrasi v1.0.1: akun lama yang masih menyimpan URL awal
+                // https://muse.ai/login dipindah ke https://muse.ai/ (rute /login
+                // menampilkan halaman kosong di WebView).
+                val rawUrl = obj.optString("url", Account.DEFAULT_LOGIN_URL)
+                val url = if (rawUrl == "https://muse.ai/login") {
+                    Account.DEFAULT_LOGIN_URL
+                } else {
+                    rawUrl
+                }
                 Account(
                     id = obj.getString("id"),
                     name = obj.getString("name"),
                     profileName = obj.getString("profileName"),
-                    url = obj.optString("url", Account.DEFAULT_LOGIN_URL),
+                    url = url,
                     createdAt = obj.optLong("createdAt", 0L)
                 )
             }

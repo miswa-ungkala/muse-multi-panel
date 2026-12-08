@@ -46,6 +46,12 @@ class MultiPanelViewModel(application: Application) : AndroidViewModel(applicati
     /** Judul halaman terakhir per akun. */
     val pageTitles = mutableStateMapOf<String, String>()
 
+    /** Pesan error pemuatan halaman per akun. Tampil di dalam panel (kartu
+     *  error + tombol Muat Ulang), bukan cuma snackbar yang hilang sendiri —
+     *  supaya panel tidak pernah diam-diam putih polos saat halaman gagal
+     *  dimuat. */
+    val pageErrors = mutableStateMapOf<String, String>()
+
     /** URL terakhir per akun (dipakai untuk memulihkan posisi & persist). */
     val currentUrls = mutableStateMapOf<String, String>()
 
@@ -70,6 +76,7 @@ class MultiPanelViewModel(application: Application) : AndroidViewModel(applicati
             loadingStates.remove(account.id)
             pageTitles.remove(account.id)
             currentUrls.remove(account.id)
+            pageErrors.remove(account.id)
             when (val result = profileManager.deleteProfile(account.profileName)) {
                 ProfileManager.DeleteResult.Deleted ->
                     _infoMessage.value = "Akun \"${account.name}\" dihapus beserta datanya."
@@ -124,6 +131,14 @@ class MultiPanelViewModel(application: Application) : AndroidViewModel(applicati
                 "Cache & cookies \"${account.name}\" dibersihkan. Silakan login ulang."
             onDone()
         }
+    }
+
+    fun setPageError(accountId: String, message: String) {
+        pageErrors[accountId] = message
+    }
+
+    fun clearPageError(accountId: String) {
+        pageErrors.remove(accountId)
     }
 
     fun showError(message: String) {

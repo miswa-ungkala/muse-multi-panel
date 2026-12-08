@@ -11,6 +11,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -142,6 +143,23 @@ fun MuseWebView(
                         if (request.isForMainFrame) {
                             onLoadingChanged(false)
                             onError("Gagal memuat halaman: ${error.description}")
+                        }
+                    }
+
+                    override fun onReceivedHttpError(
+                        view: WebView,
+                        request: WebResourceRequest,
+                        errorResponse: WebResourceResponse
+                    ) {
+                        // PENTING: error HTTP (404/500/dll) TIDAK memanggil
+                        // onReceivedError — tanpa override ini halaman error
+                        // tampil sebagai panel putih polos tanpa pesan apa pun.
+                        if (request.isForMainFrame) {
+                            onLoadingChanged(false)
+                            onError(
+                                "Halaman gagal dimuat (HTTP ${errorResponse.statusCode}). " +
+                                    "Periksa koneksi lalu tekan Muat Ulang."
+                            )
                         }
                     }
 

@@ -6,8 +6,10 @@ import android.webkit.WebChromeClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +58,7 @@ fun AccountPanel(
     val isLoading = viewModel.loadingStates[account.id] == true
     val title = viewModel.pageTitles[account.id]
     val url = viewModel.currentUrls[account.id] ?: account.url
+    val pageError = viewModel.pageErrors[account.id]
 
     Card(
         modifier = modifier,
@@ -121,20 +125,64 @@ fun AccountPanel(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
+            if (pageError != null) {
+                PageErrorCard(
+                    message = pageError,
+                    onRetry = { state.reload() }
+                )
+            }
+
             MuseWebView(
                 account = account,
                 profileManager = viewModel.profileManager,
                 state = state,
                 handleBack = handleBack,
-                onLoadingChanged = { viewModel.setLoading(account.id, it) },
+                onLoadingChanged = {
+                    viewModel.setLoading(account.id, it)
+                    if (it) viewModel.clearPageError(account.id)
+                },
                 onTitleChanged = { viewModel.setPageTitle(account.id, it) },
                 onUrlChanged = { viewModel.onUrlChanged(account.id, it) },
-                onError = { viewModel.showError(it) },
+                onError = {
+                    viewModel.showError(it)
+                    viewModel.setPageError(account.id, it)
+                },
                 onFileChooserRequest = onFileChooserRequest,
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1f)
             )
+        }
+    }
+}
+
+/**
+ * Kartu error di dalam panel: tampil menetap (bukan snackbar yang hilang
+ * sendiri) supaya kegagalan muat halaman selalu terlihat, lengkap dengan
+ * tombol Muat Ulang. Tanpa ini, halaman yang gagal dimuat hanya terlihat
+ * sebagai panel putih polos.
+ */
+@Composable
+private fun PageErrorCard(
+    message: String,
+    onRetry: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = onRetry) { Text("Muat Ulang") }
         }
     }
 }
