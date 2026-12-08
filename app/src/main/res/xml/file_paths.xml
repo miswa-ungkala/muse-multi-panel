@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- File hasil jepretan kamera untuk upload lewat WebView. -->
+    <cache-path name="uploads" path="uploads/" />
+    <external-cache-path name="external_uploads" path="uploads/" />
+</paths>
