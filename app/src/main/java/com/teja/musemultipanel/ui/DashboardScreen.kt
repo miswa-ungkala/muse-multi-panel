@@ -21,12 +21,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -75,6 +78,8 @@ fun DashboardScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddDialog by remember { mutableStateOf(false) }
     var accountToDelete by remember { mutableStateOf<Account?>(null) }
+    // Panel daftar akun bisa ditampilkan / disembunyikan lewat hamburger.
+    var sidebarVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
@@ -94,7 +99,18 @@ fun DashboardScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(title = { Text("Muse Multi-Panel") })
+            TopAppBar(
+                title = { Text("Muse Multi-Panel") },
+                navigationIcon = {
+                    IconButton(onClick = { sidebarVisible = !sidebarVisible }) {
+                        Icon(
+                            Icons.Filled.Menu,
+                            contentDescription = if (sidebarVisible) "Sembunyikan panel akun"
+                            else "Tampilkan panel akun"
+                        )
+                    }
+                }
+            )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
@@ -103,21 +119,23 @@ fun DashboardScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            AccountSidebar(
-                accounts = accounts,
-                activeAccountId = activeAccount?.id,
-                viewModel = viewModel,
-                onAddClick = { showAddDialog = true },
-                modifier = Modifier
-                    .weight(0.35f)
-                    .fillMaxHeight()
-            )
+            if (sidebarVisible) {
+                AccountSidebar(
+                    accounts = accounts,
+                    activeAccountId = activeAccount?.id,
+                    viewModel = viewModel,
+                    onAddClick = { showAddDialog = true },
+                    modifier = Modifier
+                        .weight(0.35f)
+                        .fillMaxHeight()
+                )
 
-            VerticalDivider()
+                VerticalDivider()
+            }
 
             Column(
                 modifier = Modifier
-                    .weight(0.65f)
+                    .weight(if (sidebarVisible) 0.65f else 1f)
                     .fillMaxSize()
             ) {
                 if (!viewModel.isMultiProfileSupported) {
