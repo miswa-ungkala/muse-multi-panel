@@ -4,8 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.view.View
+import android.util.Log
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -106,7 +107,17 @@ fun MuseWebView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 val webView = profileManager.createWebView(account.profileName)
-                webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                // R2 (riset v1.0.2): AndroidView memberi layout params
+                // WRAP_CONTENT secara default — viewport 100vh halaman SPA
+                // jadi 0 dan konten utama collapse (hanya elemen fixed
+                // seperti cookie banner yang tetap render). Paksa MATCH_PARENT.
+                webView.layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                // R3 (riset v1.0.2): JANGAN setLayerType(HARDWARE) — hardware
+                // layer gagal compositing di GPU sebagian perangkat (Xiaomi)
+                // dan di dalam lazy grid, menampilkan panel putih polos.
                 webView.settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
@@ -121,8 +132,14 @@ fun MuseWebView(
                     builtInZoomControls = true
                     displayZoomControls = false
                     cacheMode = WebSettings.LOAD_DEFAULT
-                    // User-Agent sengaja TIDAK diubah: UA standar paling aman
-                    // untuk login muse.ai.
+                    // R1 (riset v1.0.2): Meta mendeteksi WebView lewat token
+                    // "; wv)" di user-agent dan menyajikan halaman kosong
+                    // (kasus yang sama pernah terjadi di Instagram).
+                    // Hapus token itu agar UA terlihat seperti Chrome biasa.
+                    // JANGAN pakai UA custom statis — UA default perangkat
+                    // selalu yang paling cocok dengan versi WebView-nya.
+                    userAgentString =
+                        WebSettings.getDefaultUserAgent(context).replace("; wv", "")
                 }
                 webView.webViewClient = object : WebViewClient() {
                     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -133,6 +150,29 @@ fun MuseWebView(
                     override fun onPageFinished(view: WebView, url: String) {
                         onLoadingChanged(false)
                         onUrlChanged(url)
+                        // R4 (riset v1.0.2): probe konten kosong. SPA yang
+                        // gagal boot menampilkan halaman putih TANPA error
+                        // load — satu-satunya cara tahu adalah memeriksa DOM.
+                        // Tunggu 3 detik agar React sempat mount; bila body
+                        // masih kosong, tampilkan kartu error di panel (bukan
+                        // diam-diam putih). Cek URL masih sama supaya probe
+                        // basi (sudah pindah halaman) tidak memicu error.
+                        view.postDelayed({
+                            runCatching {
+                                if (view.url == url && view.isAttachedToWindow) {
+                                    view.evaluateJavascript(
+                                        "(function(){var t=document.body?document.body.innerText.trim():'';return t.length;})()"
+                                    ) { length ->
+                                        if (length == "0") {
+                                            onError(
+                                                "Halaman dimuat tapi kontennya kosong " +
+                                                    "di WebView ini. Coba Muat Ulang."
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }, 3000)
                     }
 
                     override fun onReceivedError(
@@ -196,6 +236,18 @@ fun MuseWebView(
                         if (!title.isNullOrBlank()) onTitleChanged(title)
                     }
 
+                    override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                        // Log error JS halaman (berguna untuk diagnosis lewat
+                        // logcat bila halaman tetap putih).
+                        if (consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                            Log.w(
+                                "MuseWebView",
+                                "Console error di ${consoleMessage.sourceId()}:${consoleMessage.lineNumber()}: ${consoleMessage.message()}"
+                            )
+                        }
+                        return super.onConsoleMessage(consoleMessage)
+                    }
+
                     override fun onShowFileChooser(
                         webView: WebView,
                         filePathCallback: ValueCallback<Array<Uri>>,
@@ -214,11 +266,17 @@ fun MuseWebView(
                         // Popup (mis. jendela login) memakai profil yang sama
                         // supaya sesi di popup sama dengan sesi panel.
                         val popup = profileManager.createWebView(account.profileName)
+                        popup.layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
                         popup.settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
                             mediaPlaybackRequiresUserGesture = false
                             setSupportMultipleWindows(true)
+                            userAgentString =
+                                WebSettings.getDefaultUserAgent(context).replace("; wv", "")
                         }
                         popup.webViewClient = WebViewClient()
                         val transport = resultMsg.obj as WebView.WebViewTransport
