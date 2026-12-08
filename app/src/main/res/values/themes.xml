@@ -1,0 +1,8 @@
+<resources>
+    <!-- Tema dasar Activity; tampilan Compose diatur penuh di ui/theme/Theme.kt. -->
+    <style name="Theme.MuseMultiPanel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
